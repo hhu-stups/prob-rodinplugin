@@ -384,7 +384,7 @@
             name="Replay All Traces">
       </command>
       <command
-            description="Create or extend the ProB theory mapping files (.ptm) of the theories used by the project selected in the Event-B Explorer"
+            description="Choose the ProB theory mapping files (.ptm) to create or extend for the theories used by the project selected in the Event-B Explorer"
             id="de.prob.ui.theorymapping.create"
             name="Create ProB Theory Mapping Files">
       </command>
@@ -1930,11 +1930,10 @@
                </with>
             </visibleWhen>
          </menu>
-         <command
-               commandId="de.prob.ui.theorymapping.create"
-               icon="icons/prob.png"
-               label="Create ProB Theory Mapping Files"
-               style="push">
+         <!-- names the project; disabled if it uses no axiomatic theory operators -->
+         <dynamic
+               class="de.prob.ui.theorymapping.CreateTheoryMappingFilesMenu"
+               id="de.prob.ui.theorymapping.createMenu">
             <visibleWhen>
                <with
                      variable="selection">
@@ -1970,7 +1969,7 @@
                   </and>
                </with>
             </visibleWhen>
-         </command>
+         </dynamic>
          <separator
                name="de.prob.ui.separator1"
                visible="true">

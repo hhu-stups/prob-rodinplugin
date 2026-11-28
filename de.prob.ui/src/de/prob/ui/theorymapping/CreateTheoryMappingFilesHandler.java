@@ -9,6 +9,7 @@ package de.prob.ui.theorymapping;
 import org.eclipse.core.commands.AbstractHandler;
 import org.eclipse.core.commands.ExecutionEvent;
 import org.eclipse.core.commands.ExecutionException;
+import org.eclipse.core.expressions.IEvaluationContext;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IResource;
 import org.eclipse.core.runtime.Adapters;
@@ -38,7 +39,25 @@ public class CreateTheoryMappingFilesHandler extends AbstractHandler {
 		return null;
 	}
 
-	private static IProject project(final Object element) {
+	/**
+	 * disabled if the selected project uses no theory with axiomatic
+	 * operators or types (see {@link CreateTheoryMappingFilesMenu})
+	 */
+	@Override
+	public void setEnabled(final Object evaluationContext) {
+		boolean enabled = true;
+		if (evaluationContext instanceof IEvaluationContext) {
+			final ISelection selection = CreateTheoryMappingFilesMenu
+					.selectionIn((IEvaluationContext) evaluationContext);
+			final IProject project = selection instanceof IStructuredSelection ? project(((IStructuredSelection) selection)
+					.getFirstElement()) : null;
+			if (project != null)
+				enabled = CreateTheoryMappingFilesMenu.use(project) != CreateTheoryMappingFilesMenu.Use.NONE;
+		}
+		setBaseEnabled(enabled);
+	}
+
+	static IProject project(final Object element) {
 		if (element instanceof IProject)
 			return (IProject) element;
 		if (element instanceof MappingFileNode)

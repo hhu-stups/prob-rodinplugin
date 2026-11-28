@@ -33,6 +33,7 @@ import org.eventb.theory.core.ISCAxiomaticOperatorDefinition;
 import org.eventb.theory.core.ISCNewOperatorDefinition;
 import org.eventb.theory.core.ISCOperatorArgument;
 import org.eventb.theory.core.ITheoryPathRoot;
+import org.eventb.theory.core.IUseTheory;
 import org.rodinp.core.IRodinProject;
 import org.rodinp.core.RodinCore;
 
@@ -130,8 +131,9 @@ public final class TheoryMappingFiles {
 
 	/**
 	 * @return the deployed theories with axiomatic operators or types that the
-	 *         project uses (via its theory path) or that are deployed in it
-	 *         (for a theory project), each once
+	 *         project uses (via its theory path, also the theories these
+	 *         import) or that are deployed in it (for a theory project), each
+	 *         once
 	 */
 	public static List<Theory> theoriesOf(final IProject project)
 			throws CoreException {
@@ -187,11 +189,23 @@ public final class TheoryMappingFiles {
 				theory.getComponentName(), axiomaticOperators(theory), defined);
 	}
 
+	/**
+	 * adds the theory and the theories it uses (imports), transitively, as
+	 * {@link Theories} translates them for ProB: the axiomatic operators may
+	 * be in an imported theory
+	 */
 	private static void add(final Map<String, IDeployedTheoryRoot> deployed,
-			final IDeployedTheoryRoot theory) {
-		if (theory != null && theory.exists())
-			deployed.put(theory.getRodinProject().getElementName() + "/"
-					+ theory.getComponentName(), theory);
+			final IDeployedTheoryRoot theory) throws CoreException {
+		if (theory == null || !theory.exists())
+			return;
+		final String key = theory.getRodinProject().getElementName() + "/"
+				+ theory.getComponentName();
+		if (deployed.containsKey(key))
+			return;
+		deployed.put(key, theory);
+		for (IUseTheory use : theory.getUsedTheories())
+			if (use.hasUseTheory())
+				add(deployed, use.getUsedTheory());
 	}
 
 	private static List<AxiomaticOperator> axiomaticOperators(
