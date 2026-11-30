@@ -45,7 +45,7 @@ public class PerspectiveFactory implements IPerspectiveFactory {
 		right2.addView("de.prob.ui.HistoryView");
 		right2.addView("de.prob.ui.EventErrorView");
 
-		// the ProB Console, Graph and Table views open in the middle column,
+		// the ProB Console, Graph, Table and History Chart views open in the middle column,
 		// where the (hidden) editor area is, together in one folder; see also
 		// the perspectiveExtensions in plugin.xml for Rodin's perspectives
 		IPlaceholderFolderLayout middle = layout.createPlaceholderFolder(
@@ -53,6 +53,7 @@ public class PerspectiveFactory implements IPerspectiveFactory {
 		middle.addPlaceholder("de.prob.ui.ConsoleView");
 		middle.addPlaceholder("de.prob.ui.GraphView");
 		middle.addPlaceholder("de.prob.ui.TableView");
+		middle.addPlaceholder("de.prob.ui.HistoryChartView");
 	}
 
 	public static void openPerspective() {

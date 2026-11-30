@@ -64,6 +64,7 @@ import de.prob.ui.StaticListenerRegistry;
 import de.prob.ui.console.ConsoleEvaluator.Kind;
 import de.prob.ui.console.ConsoleEvaluator.Result;
 import de.prob.ui.graph.GraphViewPart;
+import de.prob.ui.chart.HistoryChartViewPart;
 import de.prob.ui.table.TableViewPart;
 import de.prob.unicode.UnicodeTranslator;
 
@@ -715,6 +716,10 @@ public class ConsoleViewPart extends ViewPart implements ILifecycleListener {
 			evaluatedForModel |= !viewArgument(text.trim(), "graph").isEmpty();
 			append(PROMPT + echo(text) + "\n", null, SWT.BOLD);
 			showInView(GraphViewPart.VIEW_ID, viewArgument(text.trim(), "graph"));
+		} else if (viewArgument(text.trim(), "chart") != null) {
+			evaluatedForModel |= !viewArgument(text.trim(), "chart").isEmpty();
+			append(PROMPT + echo(text) + "\n", null, SWT.BOLD);
+			showInChart(viewArgument(text.trim(), "chart"));
 		} else if (helpArgument(text.trim()) != null) {
 			append(PROMPT + text + "\n", null, SWT.BOLD);
 			final String command = helpArgument(text.trim());
@@ -837,6 +842,35 @@ public class ConsoleViewPart extends ViewPart implements ILifecycleListener {
 		} catch (PartInitException e) {
 			append("Could not open the " + name + " view: " + e.getMessage()
 					+ "\n", getColor(SWT.COLOR_RED), SWT.NORMAL);
+		}
+	}
+
+	/**
+	 * ":chart [EXPR]": adds EXPR to the ProB History Chart view, which shows
+	 * its value in each step of the animation history; without EXPR, the view
+	 * is opened
+	 */
+	private void showInChart(final String expression) {
+		try {
+			final IViewPart view = bringToFront(HistoryChartViewPart.VIEW_ID);
+			if (expression.isEmpty()) {
+				append("Opened the ProB History Chart view.\n",
+						getColor(SWT.COLOR_DARK_GRAY), SWT.NORMAL);
+				return;
+			}
+			if (!Animator.getAnimator().isMachineLoaded()) {
+				append("No model is being animated.\n",
+						getColor(SWT.COLOR_DARK_GRAY), SWT.NORMAL);
+				return;
+			}
+			if (view instanceof HistoryChartViewPart)
+				((HistoryChartViewPart) view).addFormula(expression);
+			append("Added to the ProB History Chart view.\n",
+					getColor(SWT.COLOR_DARK_GRAY), SWT.NORMAL);
+		} catch (PartInitException e) {
+			append("Could not open the ProB History Chart view: "
+					+ e.getMessage() + "\n", getColor(SWT.COLOR_RED),
+					SWT.NORMAL);
 		}
 	}
 
@@ -1002,6 +1036,8 @@ public class ConsoleViewPart extends ViewPart implements ILifecycleListener {
 						"show the value of the expression EXPR as a table in the\nProB Table view (like Show Value as Table in the State view);\nwithout EXPR, open the ProB Table view or refresh it.\n:table \"NAME\" [FORMULA] shows one of ProB's tables, e.g.\n:table \"machine_statistics\" (type :table \" and Tab for the names)" },
 				{ "graph", ":graph [EXPR]",
 						"show the value of the expression EXPR as a graph in the\nProB Graph view (like Show Value as Graph in the State view);\nwithout EXPR, open the ProB Graph view or refresh it.\n:graph \"NAME\" [FORMULA] shows one of ProB's graphs, e.g.\n:graph \"state_space\" (type :graph \" and Tab for the names)" },
+				{ "chart", ":chart [EXPR]",
+						"add the numerical expression EXPR (or a predicate) to the\nProB History Chart view, which draws its value in each\nstep of the animation history; without EXPR, open the view" },
 				{ "prefs", ":prefs [TEXT]",
 						"ProB's preferences (only those whose name contains\nTEXT), with the default value if it was changed" },
 				{ "version", ":version",
@@ -1364,6 +1400,7 @@ public class ConsoleViewPart extends ViewPart implements ILifecycleListener {
 				names.add(":states");
 				names.add(":table");
 				names.add(":graph");
+				names.add(":chart");
 				names.add(":prefs");
 				names.add(":version");
 				names.addAll(Arrays.asList(ConsoleEvaluator.solverCommands()

@@ -37,7 +37,8 @@ import de.prob.ui.explorer.TraceFiles;
  * The settings of a machine or context, in a JSON file in the model's folder
  * of its project, next to its traces: e.g. <code>M1/M1.probsettings</code>
  * for <code>M1.bum</code>. They are shared with the project (e.g. in git).
- * For now they are the formulas saved in the ProB Graph and Table views,
+ * For now they are the formulas saved in the ProB Graph, Table and History
+ * Chart views,
  * the formulas added to the State view and the LTL formulas checked (in the
  * LTL Model Checking dialog or with the console's :ltl):
  *
@@ -47,7 +48,8 @@ import de.prob.ui.explorer.TraceFiles;
  *   "graphFormulas": [ { "formula": "card(active)", "command": "expr_as_graph" } ],
  *   "tableFormulas": [ { "formula": "owner", "command": "expr_as_table" } ],
  *   "stateFormulas": [ { "formula": "card(active) > 1" } ],
- *   "ltlFormulas": [ { "formula": "G {card(active) <= 3}" } ]
+ *   "ltlFormulas": [ { "formula": "G {card(active) <= 3}" } ],
+ *   "chartFormulas": [ { "formula": "card(active)", "command": "history_chart" } ]
  * }
  * </pre>
  *
@@ -61,7 +63,9 @@ public final class ModelSettings {
 	public enum Kind {
 		GRAPH("graphFormulas"), TABLE("tableFormulas"), STATE("stateFormulas"),
 		/** LTL formulas of the console's :ltl and the LTL Model Checking dialog */
-		LTL("ltlFormulas");
+		LTL("ltlFormulas"),
+		/** formulas of the ProB History Chart */
+		CHART("chartFormulas");
 
 		final String key;
 

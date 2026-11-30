@@ -27,7 +27,7 @@ public class ProBViewPreferences extends FieldEditorPreferencePage implements
 	@Override
 	protected void createFieldEditors() {
 		addField(new BooleanFieldEditor(DetachedViews.PREFERENCE,
-				"Open the ProB Console, Graph and Table views in a separate window",
+				"Open the ProB Console, Graph, Table and History Chart views in a separate window",
 				getFieldEditorParent()));
 	}
 

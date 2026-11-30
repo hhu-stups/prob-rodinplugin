@@ -11,7 +11,7 @@
             name="ProB"> 
       </perspective>
    </extension>
-   <!-- the ProB Console, Graph and Table views open below the editors
+   <!-- the ProB Console, Graph, Table and History Chart views open below the editors
         (placeholders only: they are not shown until opened) -->
    <extension
          point="org.eclipse.core.expressions.propertyTesters">
@@ -46,6 +46,12 @@
                relative="de.prob.ui.ConsoleView"
                visible="false">
          </view>
+         <view
+               id="de.prob.ui.HistoryChartView"
+               relationship="stack"
+               relative="de.prob.ui.ConsoleView"
+               visible="false">
+         </view>
       </perspectiveExtension>
       <perspectiveExtension
             targetID="org.eventb.ui.perspective.proving">
@@ -64,6 +70,12 @@
          </view>
          <view
                id="de.prob.ui.TableView"
+               relationship="stack"
+               relative="de.prob.ui.ConsoleView"
+               visible="false">
+         </view>
+         <view
+               id="de.prob.ui.HistoryChartView"
                relationship="stack"
                relative="de.prob.ui.ConsoleView"
                visible="false">
@@ -169,6 +181,14 @@
             name="ProB Table"
             restorable="true">
       </view>
+      <view
+            allowMultiple="false"
+            category="de.hhu.stups.prob"
+            class="de.prob.ui.chart.HistoryChartViewPart"
+            id="de.prob.ui.HistoryChartView"
+            name="ProB History Chart"
+            restorable="true">
+      </view>
    </extension>
    <extension
          point="de.prob.core.animation">
@@ -215,6 +235,11 @@
             description="Show a state item in the history view"
             id="de.prob.ui.command.showInHistory"
             name="ShowInHistory">
+      </command>
+      <command
+            description="Draw the values of the selected state items over the animation history in the ProB History Chart view"
+            id="de.prob.ui.command.showInChart"
+            name="Show Item in History Chart">
       </command>
       <command
             description="Show the full value of a state item in a dialog"
@@ -506,6 +531,28 @@
             <reference
                   definitionId="de.prob.ui.stateview.valuesSelected">
             </reference>
+         </enabledWhen>
+      </handler>
+      <!-- one or more variables or formulas (not section titles) -->
+      <handler
+            class="de.prob.ui.stateview.ShowInChartHandler"
+            commandId="de.prob.ui.command.showInChart">
+         <enabledWhen>
+            <and>
+               <reference
+                     definitionId="de.prob.ui.stateview.valuesSelected">
+               </reference>
+               <with
+                     variable="activeMenuSelection">
+                  <iterate
+                        operator="and">
+                     <test
+                           forcePluginActivation="true"
+                           property="de.prob.ui.stateview.isFormula">
+                     </test>
+                  </iterate>
+               </with>
+            </and>
          </enabledWhen>
       </handler>
       <handler
@@ -1424,6 +1471,11 @@
                style="push">
          </command>
          <command
+               commandId="de.prob.ui.command.showInChart"
+               label="Show Item in History Chart"
+               style="push">
+         </command>
+         <command
                commandId="de.prob.ui.command.showFullValue"
                label="Show Full Value ..."
                style="push">
@@ -1496,6 +1548,15 @@
             <parameter
                   name="org.eclipse.ui.views.showView.viewId"
                   value="de.prob.ui.TableView">
+            </parameter>
+         </command>
+         <command
+               commandId="org.eclipse.ui.views.showView"
+               label="Open ProB History Chart"
+               style="push">
+            <parameter
+                  name="org.eclipse.ui.views.showView.viewId"
+                  value="de.prob.ui.HistoryChartView">
             </parameter>
          </command>
       </menuContribution>

@@ -26,7 +26,7 @@ import org.eclipse.ui.IWorkbenchPage;
 import de.prob.logging.Logger;
 
 /**
- * Opens the ProB Console, Graph and Table views in a window of their own if
+ * Opens the ProB Console, Graph, Table and History Chart views in a window of their own if
  * the preference {@link #PREFERENCE} is set (see {@link ProBViewPreferences}):
  * a view that is created in the workbench window is detached, into the same
  * window as another of these views if one is already detached. Views that are
@@ -42,7 +42,7 @@ public final class DetachedViews {
 
 	private static final List<String> VIEWS = Arrays.asList(
 			"de.prob.ui.ConsoleView", "de.prob.ui.GraphView",
-			"de.prob.ui.TableView");
+			"de.prob.ui.TableView", "de.prob.ui.HistoryChartView");
 
 	private DetachedViews() {
 	}
