@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -52,6 +53,7 @@ import org.eventb.core.IEventBRoot;
 
 import de.prob.core.Animator;
 import de.prob.core.IAnimationListener;
+import de.prob.core.LanguageDependendAnimationPart;
 import de.prob.core.ILifecycleListener;
 import de.prob.core.command.CommandFormulas;
 import de.prob.core.command.ComposedCommand;
@@ -60,6 +62,7 @@ import de.prob.core.domainobjects.History;
 import de.prob.core.domainobjects.HistoryItem;
 import de.prob.core.domainobjects.Operation;
 import de.prob.core.domainobjects.State;
+import de.prob.core.langdep.EventBAnimatorPart;
 import de.prob.exceptions.ProBException;
 import de.prob.parserbase.ProBParseException;
 import de.prob.prolog.term.PrologTerm;
@@ -71,7 +74,8 @@ import de.prob.ui.settings.SavedFormulasMenu;
 
 /**
  * The ProB History Chart: numerical expressions (integers, reals, and
- * booleans as 0 and 1; predicates as bool(P)) evaluated in each state of the
+ * booleans as 0 and 1; predicates as bool(P); elements of an enumerated or
+ * deferred set as 0, 1, ... in the set's order) evaluated in each state of the
  * animation history, drawn as a chart over the history steps, or over the
  * values of another expression (e.g. a time variable). The values of a state
  * never change, so they are kept: after a step only the new state is
@@ -90,6 +94,14 @@ public class HistoryChartViewPart extends ViewPart implements
 
 	/** states evaluated with one call of probcli */
 	private static final int BATCH = 100;
+
+	/** the categories of a boolean: FALSE is drawn as 0, TRUE as 1 */
+	private static final List<String> BOOLEANS = Arrays.asList("FALSE",
+			"TRUE");
+
+	/** in {@link #carriers}: the type of the formula is no carrier set */
+	private static final List<String> NO_CARRIER = Collections
+			.unmodifiableList(new ArrayList<String>());
 
 	/** marks a value ProB could not compute */
 	private static final String FAILED = "\u0000";
@@ -121,6 +133,12 @@ public class HistoryChartViewPart extends ViewPart implements
 	private final Map<String, Map<String, String>> values = new ConcurrentHashMap<String, Map<String, String>>();
 	private final Map<String, PrologTerm> parsed = new ConcurrentHashMap<String, PrologTerm>();
 	private final Map<String, String> parseErrors = new ConcurrentHashMap<String, String>();
+	/**
+	 * the declared elements of the carrier set (enumerated or deferred set)
+	 * that is the type of a formula, in their order (empty for a deferred
+	 * set); {@link #NO_CARRIER} if its type is none
+	 */
+	private final Map<String, List<String>> carriers = new ConcurrentHashMap<String, List<String>>();
 	/** why a formula has no numerical values, e.g. "{1,2}" is a set */
 	private final Map<String, String> notNumeric = new HashMap<String, String>();
 
@@ -129,6 +147,7 @@ public class HistoryChartViewPart extends ViewPart implements
 		final Map<String, Map<String, String>> values = new HashMap<String, Map<String, String>>();
 		final Map<String, PrologTerm> parsed = new HashMap<String, PrologTerm>();
 		final Map<String, String> parseErrors = new HashMap<String, String>();
+		final Map<String, List<String>> carriers = new HashMap<String, List<String>>();
 		String error;
 	}
 
@@ -176,7 +195,7 @@ public class HistoryChartViewPart extends ViewPart implements
 		field = new Text(row, SWT.SINGLE | SWT.BORDER);
 		field.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 		field.setMessage("a number, e.g. card(active), or a predicate; Enter adds it");
-		field.setToolTipText("An expression with a number (integer or real), a boolean or a predicate:"
+		field.setToolTipText("An expression with a number (integer or real), a boolean, an element of an enumerated set or a predicate:"
 				+ " Enter adds it to the chart.\nTab or Ctrl+Space: complete identifiers");
 		field.addListener(SWT.DefaultSelection, e -> {
 			final String text = field.getText().trim();
@@ -443,6 +462,7 @@ public class HistoryChartViewPart extends ViewPart implements
 		values.clear();
 		parsed.clear();
 		parseErrors.clear();
+		carriers.clear();
 		notNumeric.clear();
 		entries.clear();
 		nextColour = 0;
@@ -554,6 +574,7 @@ public class HistoryChartViewPart extends ViewPart implements
 	private void merge(final Result result) {
 		parsed.putAll(result.parsed);
 		parseErrors.putAll(result.parseErrors);
+		carriers.putAll(result.carriers);
 		for (Map.Entry<String, Map<String, String>> e : result.values
 				.entrySet())
 			values.computeIfAbsent(e.getKey(),
@@ -580,6 +601,7 @@ public class HistoryChartViewPart extends ViewPart implements
 			if (terms.containsKey(formula))
 				ok.add(formula);
 		}
+		findCarriers(animator, ok, result);
 		// per state, the formulas whose value is missing
 		final Map<String, List<String>> missing = new LinkedHashMap<String, List<String>>();
 		for (HistoryItem item : items) {
@@ -641,6 +663,33 @@ public class HistoryChartViewPart extends ViewPart implements
 			}
 		}
 		return result;
+	}
+
+	/**
+	 * finds the carrier sets that are the types of the formulas (e.g. an
+	 * enumerated set COLOUR = {red, green, blue}) and their declared elements,
+	 * for the formulas where this is not known yet
+	 */
+	private void findCarriers(final Animator animator,
+			final List<String> formulas, final Result result) {
+		final LanguageDependendAnimationPart ldp = animator
+				.getLanguageDependendPart();
+		for (String formula : formulas) {
+			if (carriers.containsKey(formula))
+				continue;
+			List<String> elements = NO_CARRIER;
+			try {
+				if (ldp instanceof EventBAnimatorPart) {
+					final EventBAnimatorPart eventB = (EventBAnimatorPart) ldp;
+					final String set = eventB.carrierSetOf(formula);
+					if (set != null)
+						elements = eventB.enumeratedElements(set);
+				}
+			} catch (RuntimeException e) {
+				// as without a carrier set
+			}
+			result.carriers.put(formula, elements);
+		}
 	}
 
 	/** parses a formula; a predicate P is evaluated as bool(P) */
@@ -729,6 +778,15 @@ public class HistoryChartViewPart extends ViewPart implements
 		final double[] numbers = new double[items.length];
 		final String[] texts = new String[items.length];
 		Arrays.fill(numbers, Double.NaN);
+		// an enumerated or deferred set: its elements in order, and the
+		// values not among them (e.g. if ProB's set was cut off)
+		final List<String> carrier = carriers.get(formula);
+		final List<String> categories = carrier == null
+				|| carrier == NO_CARRIER ? null : new ArrayList<String>(carrier);
+		if (categories != null && categories.isEmpty())
+			// a deferred set: its values in the history, e.g. S1, S2, S10
+			categories.addAll(ChartNumbers.naturallySorted(texts(formula,
+					items)));
 		boolean any = false;
 		boolean bool = true;
 		String other = null;
@@ -744,6 +802,16 @@ public class HistoryChartViewPart extends ViewPart implements
 			}
 			texts[i] = text;
 			final String t = text.trim();
+			if (categories != null) {
+				int k = categories.indexOf(t);
+				if (k < 0) {
+					categories.add(t);
+					k = categories.size() - 1;
+				}
+				numbers[i] = k;
+				any = true;
+				continue;
+			}
 			if (t.equals("TRUE") || t.equals("FALSE")) {
 				numbers[i] = t.equals("TRUE") ? 1 : 0;
 				any = true;
@@ -766,8 +834,24 @@ public class HistoryChartViewPart extends ViewPart implements
 					+ "): use e.g. card(...) for a set.");
 			return null;
 		}
-		return new ChartCanvas.Series(formula, colour, numbers, texts, any
-				&& bool);
+		return new ChartCanvas.Series(formula, colour, numbers, texts,
+				!any ? null : categories != null ? categories : bool ? BOOLEANS
+						: null);
+	}
+
+	/** the values of a formula in the history, without failures */
+	private List<String> texts(final String formula, final HistoryItem[] items) {
+		final Map<String, String> known = values.get(formula);
+		final List<String> texts = new ArrayList<String>();
+		if (known != null)
+			for (HistoryItem item : items) {
+				final State state = item.getState();
+				final String text = state == null ? null : known.get(state
+						.getId());
+				if (text != null && !text.equals(FAILED))
+					texts.add(text.trim());
+			}
+		return texts;
 	}
 
 	private static String firstLine(final String text) {

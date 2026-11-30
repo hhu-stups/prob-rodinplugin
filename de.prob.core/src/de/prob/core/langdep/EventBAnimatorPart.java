@@ -4,6 +4,7 @@
 package de.prob.core.langdep;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
@@ -19,6 +20,8 @@ import org.eclipse.core.runtime.CoreException;
 import org.eventb.core.IContextRoot;
 import org.eventb.core.IEventBRoot;
 import org.eventb.core.IMachineRoot;
+import org.eventb.core.ISCAxiom;
+import org.eventb.core.ISCContext;
 import org.eventb.core.ISCContextRoot;
 import org.eventb.core.ISCEvent;
 import org.eventb.core.ISCIdentifierElement;
@@ -26,16 +29,21 @@ import org.eventb.core.ISCMachineRoot;
 import org.eventb.core.ISCParameter;
 import org.eventb.core.ISCVariable;
 import org.eventb.core.ast.ASTProblem;
+import org.eventb.core.ast.AssociativePredicate;
 import org.eventb.core.ast.Expression;
 import org.eventb.core.ast.Formula;
 import org.eventb.core.ast.FormulaFactory;
 import org.eventb.core.ast.FreeIdentifier;
+import org.eventb.core.ast.GivenType;
 import org.eventb.core.ast.IParseResult;
 import org.eventb.core.ast.ITypeCheckResult;
 import org.eventb.core.ast.ITypeEnvironment;
 import org.eventb.core.ast.ITypeEnvironmentBuilder;
+import org.eventb.core.ast.MultiplePredicate;
 import org.eventb.core.ast.Predicate;
 import org.eventb.core.ast.ProblemKind;
+import org.eventb.core.ast.RelationalPredicate;
+import org.eventb.core.ast.SetExtension;
 import org.eventb.core.ast.SourceLocation;
 import org.eventb.core.ast.Type;
 import org.rodinp.core.IRodinFile;
@@ -258,20 +266,126 @@ public class EventBAnimatorPart implements LanguageDependendAnimationPart {
 	 *         false if it is not, or has errors
 	 */
 	public boolean isSetExpression(final String text) {
+		final Type type = typeOf(text);
+		return type != null && type.getBaseType() != null;
+	}
+
+	/**
+	 * @return the name of the carrier set that is the type of the expression
+	 *         (an enumerated or deferred set of the model, e.g. COLOUR for
+	 *         <code>colour</code>), or null if its type is no carrier set or
+	 *         it is no well-typed expression
+	 */
+	public String carrierSetOf(final String text) {
+		final Type type = typeOf(text);
+		return type instanceof GivenType ? ((GivenType) type).getName() : null;
+	}
+
+	/**
+	 * @return the elements of an enumerated set of the model's contexts in
+	 *         their declared order, from an axiom
+	 *         <code>partition(S, {a}, {b}, ...)</code> or
+	 *         <code>S = {a, b, ...}</code>; empty if there is none (e.g. a
+	 *         deferred set)
+	 */
+	public List<String> enumeratedElements(final String set) {
+		try {
+			final List<ISCContext> contexts = new ArrayList<ISCContext>();
+			if (root instanceof IMachineRoot)
+				contexts.addAll(Arrays.asList(root.getSCMachineRoot()
+						.getSCSeenContexts()));
+			else if (root instanceof IContextRoot) {
+				final ISCContextRoot context = root.getSCContextRoot();
+				contexts.add(context);
+				contexts.addAll(Arrays.asList(context.getAbstractSCContexts()));
+			}
+			final ITypeEnvironment typeEnv = getTypeEnvironment(root
+					.getFormulaFactory());
+			for (ISCContext context : contexts) {
+				for (ISCAxiom axiom : context.getSCAxioms()) {
+					final List<String> elements = enumeration(
+							axiom.getPredicate(typeEnv), set);
+					if (elements != null)
+						return elements;
+				}
+			}
+		} catch (CoreException | ProBParseException | RuntimeException e) {
+			// as without an enumeration
+		}
+		return Collections.emptyList();
+	}
+
+	/** the elements of the set if the predicate enumerates them, or null */
+	private static List<String> enumeration(final Predicate predicate,
+			final String set) {
+		if (predicate.getTag() == Formula.LAND) {
+			for (Predicate p : ((AssociativePredicate) predicate)
+					.getChildren()) {
+				final List<String> elements = enumeration(p, set);
+				if (elements != null)
+					return elements;
+			}
+			return null;
+		}
+		if (predicate.getTag() == Formula.KPARTITION) {
+			final Expression[] parts = ((MultiplePredicate) predicate)
+					.getChildren();
+			if (parts.length < 2 || !isIdentifier(parts[0], set))
+				return null;
+			final List<String> elements = new ArrayList<String>();
+			for (int i = 1; i < parts.length; i++) {
+				if (parts[i].getTag() != Formula.SETEXT)
+					return null;
+				final Expression[] members = ((SetExtension) parts[i])
+						.getMembers();
+				if (members.length != 1
+						|| members[0].getTag() != Formula.FREE_IDENT)
+					return null;
+				elements.add(((FreeIdentifier) members[0]).getName());
+			}
+			return elements;
+		}
+		if (predicate.getTag() == Formula.EQUAL) {
+			final RelationalPredicate equal = (RelationalPredicate) predicate;
+			Expression other = null;
+			if (isIdentifier(equal.getLeft(), set))
+				other = equal.getRight();
+			else if (isIdentifier(equal.getRight(), set))
+				other = equal.getLeft();
+			if (other == null || other.getTag() != Formula.SETEXT)
+				return null;
+			final List<String> elements = new ArrayList<String>();
+			for (Expression member : ((SetExtension) other).getMembers()) {
+				if (member.getTag() != Formula.FREE_IDENT)
+					return null;
+				elements.add(((FreeIdentifier) member).getName());
+			}
+			return elements.isEmpty() ? null : elements;
+		}
+		return null;
+	}
+
+	private static boolean isIdentifier(final Expression expression,
+			final String name) {
+		return expression.getTag() == Formula.FREE_IDENT
+				&& ((FreeIdentifier) expression).getName().equals(name);
+	}
+
+	/** the type of an expression in the model, or null */
+	private Type typeOf(final String text) {
 		final FormulaFactory ff = root.getFormulaFactory();
 		final IParseResult result = ff.parseExpression(
 				UnicodeTranslator.toUnicode(text), null);
 		if (result.hasProblem())
-			return false;
+			return null;
 		final Expression expression = result.getParsedExpression();
 		try {
 			if (expression.typeCheck(getTypeEnvironment(ff)).hasProblem())
-				return false;
+				return null;
 		} catch (ProBParseException e) {
-			return false;
+			return null;
 		}
-		final Type type = expression.getType();
-		return type != null && type.getBaseType() != null;
+		return expression.getType();
 	}
 
 	/**

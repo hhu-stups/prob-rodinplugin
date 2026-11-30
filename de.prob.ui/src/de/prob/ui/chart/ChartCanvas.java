@@ -39,16 +39,20 @@ final class ChartCanvas extends Canvas {
 		final double[] values;
 		/** the values as ProB printed them, for the tooltip; null: none */
 		final String[] texts;
-		/** whether all values are TRUE or FALSE */
-		final boolean bool;
+		/**
+		 * the names of the values 0, 1, ... if all values are of a
+		 * finite set, e.g. FALSE and TRUE for a boolean or the elements of an
+		 * enumerated set; null for numbers
+		 */
+		final List<String> categories;
 
 		Series(final String label, final int colour, final double[] values,
-				final String[] texts, final boolean bool) {
+				final String[] texts, final List<String> categories) {
 			this.label = label;
 			this.colour = colour;
 			this.values = values;
 			this.texts = texts;
-			this.bool = bool;
+			this.categories = categories;
 		}
 	}
 
@@ -269,9 +273,12 @@ final class ChartCanvas extends Canvas {
 		for (List<Series> group : panelSeries) {
 			final double[] range = yRange(group);
 			panelRanges.add(range);
-			final double[] ticks = bool(group) ? new double[] { 0, 1 } : ChartNumbers.ticks(
-					range[0], range[1], separate && panelSeries.size() > 1 ? 3
-							: 6, integral(group));
+			final List<String> categories = categories(group);
+			final double[] ticks = categories != null
+					&& categories.size() <= MAX_CATEGORY_TICKS ? categoryTicks(categories
+					.size()) : ChartNumbers.ticks(range[0], range[1],
+					separate && panelSeries.size() > 1 ? 3 : 6,
+					integral(group));
 			ticksPerPanel.add(ticks);
 			for (double t : ticks)
 				labelWidth = Math.max(labelWidth,
@@ -309,7 +316,8 @@ final class ChartCanvas extends Canvas {
 		gc.setForeground(foreground);
 		for (double t : xTicks) {
 			final int px = toX(t);
-			final String text = ChartNumbers.number(t, xTicks);
+			final String text = data.x == null ? ChartNumbers.number(t,
+					xTicks) : yLabel(Collections.singletonList(data.x), t, xTicks);
 			final int w = gc.textExtent(text).x;
 			gc.drawText(text, px - w / 2, plot.y + plot.height + 3, true);
 		}
@@ -550,8 +558,11 @@ final class ChartCanvas extends Canvas {
 	}
 
 	private static double[] yRange(final List<Series> group) {
-		if (bool(group))
-			return new double[] { -0.15, 1.15 };
+		final List<String> categories = categories(group);
+		if (categories != null) {
+			final double pad = Math.max(0.15, (categories.size() - 1) * 0.06);
+			return new double[] { -pad, categories.size() - 1 + pad };
+		}
 		double min = Double.NaN, max = Double.NaN;
 		for (Series s : group) {
 			final double[] r = range(s.values);
@@ -582,11 +593,29 @@ final class ChartCanvas extends Canvas {
 		return true;
 	}
 
-	private static boolean bool(final List<Series> group) {
+	/** more categories get numerical ticks (each labelled with its name) */
+	private static final int MAX_CATEGORY_TICKS = 12;
+
+	/**
+	 * @return the categories of the series, if they all have the same ones
+	 *         (e.g. all are booleans); else null: then they are drawn as the
+	 *         numbers 0, 1, ...
+	 */
+	static List<String> categories(final List<Series> group) {
+		if (group.isEmpty())
+			return null;
+		final List<String> categories = group.get(0).categories;
 		for (Series s : group)
-			if (!s.bool)
-				return false;
-		return !group.isEmpty();
+			if (s.categories == null || !s.categories.equals(categories))
+				return null;
+		return categories;
+	}
+
+	private static double[] categoryTicks(final int n) {
+		final double[] ticks = new double[n];
+		for (int i = 0; i < n; i++)
+			ticks[i] = i;
+		return ticks;
 	}
 
 	private int toX(final double x) {
@@ -616,8 +645,12 @@ final class ChartCanvas extends Canvas {
 
 	private static String yLabel(final List<Series> group, final double t,
 			final double[] ticks) {
-		if (bool(group))
-			return t >= 0.5 ? "TRUE" : "FALSE";
+		final List<String> categories = categories(group);
+		if (categories != null) {
+			final long i = Math.round(t);
+			return i == t && i >= 0 && i < categories.size() ? ChartNumbers
+					.shorten(categories.get((int) i), 20) : "";
+		}
 		return ChartNumbers.number(t, ticks);
 	}
 
