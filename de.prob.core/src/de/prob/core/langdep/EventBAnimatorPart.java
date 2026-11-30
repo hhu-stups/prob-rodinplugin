@@ -253,6 +253,28 @@ public class EventBAnimatorPart implements LanguageDependendAnimationPart {
 	}
 
 	/**
+	 * @return whether the text is an expression of the model whose type is a
+	 *         set (including relations and functions), e.g. for card(...);
+	 *         false if it is not, or has errors
+	 */
+	public boolean isSetExpression(final String text) {
+		final FormulaFactory ff = root.getFormulaFactory();
+		final IParseResult result = ff.parseExpression(
+				UnicodeTranslator.toUnicode(text), null);
+		if (result.hasProblem())
+			return false;
+		final Expression expression = result.getParsedExpression();
+		try {
+			if (expression.typeCheck(getTypeEnvironment(ff)).hasProblem())
+				return false;
+		} catch (ProBParseException e) {
+			return false;
+		}
+		final Type type = expression.getType();
+		return type != null && type.getBaseType() != null;
+	}
+
+	/**
 	 * Describes the type of a predicate or expression (parsed as in
 	 * {@link #parseOpenFormula(String)}): "predicate" or the type of the
 	 * expression, followed by the inferred types of the identifiers that do

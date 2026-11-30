@@ -15,11 +15,15 @@ import org.eclipse.ui.IWorkbenchWindow;
 import org.eclipse.ui.PartInitException;
 import org.eclipse.ui.handlers.HandlerUtil;
 
+import de.prob.core.Animator;
+import de.prob.core.LanguageDependendAnimationPart;
+import de.prob.core.langdep.EventBAnimatorPart;
 import de.prob.ui.chart.HistoryChartViewPart;
 
 /**
  * Adds the selected variables and formulas of the State view to the ProB
- * History Chart, which draws their values over the animation history.
+ * History Chart, which draws their values over the animation history. A set
+ * (or relation) is added as card(...), its number of elements.
  */
 public class ShowInChartHandler extends AbstractHandler {
 
@@ -47,8 +51,17 @@ public class ShowInChartHandler extends AbstractHandler {
 			// as bool(P)
 			final String formula = StateFormulas.formulaOf(element);
 			if (formula != null)
-				view.addFormula(formula);
+				view.addFormula(isSet(formula) ? "card(" + formula + ")"
+						: formula);
 		}
 		return null;
+	}
+
+	/** a set (or relation) is drawn by its number of elements */
+	private static boolean isSet(final String formula) {
+		final LanguageDependendAnimationPart ldp = Animator.getAnimator()
+				.getLanguageDependendPart();
+		return ldp instanceof EventBAnimatorPart
+				&& ((EventBAnimatorPart) ldp).isSetExpression(formula);
 	}
 }
